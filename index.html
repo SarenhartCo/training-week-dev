@@ -171,7 +171,7 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;margin:0;line-heigh
 .feelit b{font-weight:600}
 .setbox{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .setbox.done{border:2px solid var(--done)}
-.findnote{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:8px 0 0}.newtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;vertical-align:middle}.findban b{font-weight:700}
+.wrow.skip .wbtn{opacity:.55}.findnote{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:8px 0 0}.newtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;vertical-align:middle}.findban b{font-weight:700}
 .setbox.cd{border:2px solid #d9611a}.setbox.cd .setmain{background:#d9611a;color:#fff}.setbox.cd .setmain small,.setbox.cd .of{color:#fff}
 .arr{height:26px;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0}
 .arr.up{border-bottom:1px solid var(--line)}
@@ -1665,8 +1665,14 @@ function workout(week, k) {                           // "Just today" swaps live
   return { ...wo, exercises: wo.exercises.map(e => sw[e.id] ? { ...e, ...sw[e.id] } : e) };
 }
 const isDone = (w, k) => !!S.logs[logId(w, k)]?.finished;
+// a started week has 7 days (Christian 2026-12-03): counted from the first logged set; after that the workouts left are skipped
+function weekStart(w) {
+  return WK.map(k => S.logs[logId(w, k)]).filter(l => l && (l.finished || Object.values(l.sets || {}).some(a => a.some(x => x.done)))).map(l => l.date).filter(Boolean).sort()[0] || null;
+}
+function weekOver(w) { const s = weekStart(w); return !!s && dayDiff(s, today()) >= 7; }
+const weekClosed = w => !REQ.every(k => isDone(w, k)) && weekOver(w);
 function currentWeek() {
-  for (let w = 1; w <= totalWeeks(); w++) if (!REQ.every(k => isDone(w, k))) return w;
+  for (let w = 1; w <= totalWeeks(); w++) if (!REQ.every(k => isDone(w, k)) && !weekOver(w)) return w;
   return totalWeeks();
 }
 // where the app opens: the current week – unless the extra was planned for last week ("Yes, this week") and isn't done,
@@ -1674,8 +1680,8 @@ function currentWeek() {
 function startWeek() {
   const cw = currentWeek(), pw = cw - 1, plan = typeof jget === "function" ? jget("twdev.weekdone")[pw] : null;
   const bonus = typeof jget === "function" ? jget("twdev.bonus")[pw] : null;
-  if (pw >= 1 && plan === "extra" && WK.includes("c") && !isDone(pw, "c") && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
-  if (pw >= 1 && bonus && !bonus.done && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
+  if (pw >= 1 && plan === "extra" && WK.includes("c") && !isDone(pw, "c") && !weekOver(pw) && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
+  if (pw >= 1 && bonus && !bonus.done && !weekOver(pw) && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
   return [cw, nextWorkout(cw)];
 }
 function nextWorkout(w) { return REQ.find(k => !isDone(w, k)) || "c"; }
@@ -1874,13 +1880,14 @@ function todayView() {
   let h = head(`Week ${w} of ${tw} · Phase ${pi + 1} ${ph.name}`, wo.name) + wrapCard() + backupReminder();
   // week checklist
   h += `<div class="weekcard"><div class="weeknav">
-      <span class="wt">Week ${w}${w === cur ? "<small>this week</small>" : w < cur ? "<small>done</small>" : ""}</span>
+      <span class="wt">Week ${w}${w === cur ? "<small>this week</small>" : w < cur && !weekClosed(w) ? "<small>done</small>" : ""}</span>
       <span class="row" style="gap:6px"><button class="navbtn" data-act="wprev" aria-label="Previous week" ${w <= 1 ? "disabled" : ""}>‹</button><button class="navbtn" data-act="wnext" aria-label="Next week" ${w >= tw ? "disabled" : ""}>›</button></span></div>`;
   WK.forEach(key => {
     const o = workout(w, key), l = S.logs[logId(w, key)], done = !!l?.finished;
     const st = l ? stats(l) : null;
-    const sub = done ? `Done ${l.finishedAt ? shortDate(l.finishedAt.slice(0, 10)) : ""}` : st && st.done ? `${st.done} of ${st.total} sets logged` : key === "c" ? "Optional cardio day" : `${o.exercises.length} exercises`;
-    h += `<div class="wrow ${key === k ? "sel" : ""}">
+    const skipped = !done && key !== "c" && weekClosed(w);
+    const sub = done ? `Done ${l.finishedAt ? shortDate(l.finishedAt.slice(0, 10)) : ""}` : skipped ? "Skipped" : st && st.done ? `${st.done} of ${st.total} sets logged` : key === "c" ? "Optional cardio day" : `${o.exercises.length} exercises`;
+    h += `<div class="wrow ${key === k ? "sel" : ""}${skipped ? " skip" : ""}">
       <button class="check ${done ? "on" : ""}" data-act="check" data-k="${key}" id="chk-${key}" aria-pressed="${done}" aria-label="Mark ${wLabel(key)} ${done ? "not done" : "done"}">✓</button>
       <button class="wbtn" data-act="pickw" data-k="${key}" id="wb-${key}"><b>${wLabel(key)} · ${esc(o.name.replace(" (optional)", ""))}</b><small>${esc(sub)}</small></button><span class="go">›</span></div>`;
   });
@@ -4525,7 +4532,7 @@ function journeyBadges(cmin) {
 function badgeList() {
   const tw = totalWeeks(), full = w => REQ.every(k => isDone(w, k));
   let streak = 0, best = 0; for (let w = 1; w <= tw; w++) { if (full(w)) { streak++; best = Math.max(best, streak); } else streak = 0; }
-  const phasesDone = S.program.phases.map(ph => ph.weeks.every(full));
+  const phasesDone = S.program.phases.map(ph => ph.weeks.every(w => full(w) || weekClosed(w)) && ph.weeks.some(full));
   const workouts = Object.values(S.logs).filter(l => l.finished).length;
   const kg = Object.values(S.logs).reduce((t, l) => t + stats(l).vol, 0);
   const sx = sessionsByExercise(); let pbs = 0, pbList = [];
