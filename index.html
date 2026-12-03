@@ -4532,7 +4532,7 @@ function journeyBadges(cmin) {
 function badgeList() {
   const tw = totalWeeks(), full = w => REQ.every(k => isDone(w, k));
   let streak = 0, best = 0; for (let w = 1; w <= tw; w++) { if (full(w)) { streak++; best = Math.max(best, streak); } else streak = 0; }
-  const phasesDone = S.program.phases.map(ph => ph.weeks.every(w => full(w) || weekClosed(w)) && ph.weeks.some(full));
+  const phasesDone = S.program.phases.map(ph => ph.weeks.every(full));   // every workout actually done (Christian 2026-12-03)
   const workouts = Object.values(S.logs).filter(l => l.finished).length;
   const kg = Object.values(S.logs).reduce((t, l) => t + stats(l).vol, 0);
   const sx = sessionsByExercise(); let pbs = 0, pbList = [];
