@@ -1912,7 +1912,8 @@ function todayView() {
         <div class="meter"><span style="width:${pct}%"></span></div>`;
   wo.exercises.forEach((e, i) => {
     const sg = suggest(e, id);
-    const sets = l?.sets?.[e.id] || Array.from({ length: e.sets }, () => ({ done: false, reps: e.reps, kg: sg.kg }));
+    let sets = l?.sets?.[e.id] || Array.from({ length: e.sets }, () => ({ done: false, reps: e.reps, kg: sg.kg }));
+    if (sets.length < e.sets && !l?.finished) sets = [...sets, ...Array.from({ length: e.sets - sets.length }, () => ({ done: false, reps: e.reps, kg: sets[sets.length - 1]?.kg ?? sg.kg }))];   // the programme got more sets after this workout was opened (2026-12-14)
     const kgNow = sets.find(x => !x.done)?.kg ?? sets[sets.length - 1]?.kg ?? e.kg;
     const complete = sets.length && sets.every(x => x.done);
     const unit = UNIT[e.unit || "reps"];
