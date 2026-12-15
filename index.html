@@ -1645,6 +1645,10 @@ function migrate() {
     p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
     p.mig = 12; saveProgram();
   }
+  if (p.mig < 13) {             // 2026-12-15 (Christian): the warm-up sets of machine lifts on the step's grid too
+    p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
+    p.mig = 13; saveProgram();
+  }
 }
 function mergeColl(snap, prefix, current) {
   const next = {};
@@ -1724,7 +1728,7 @@ function stepOf(e, kg, dir) { if (!e.inc) return 0; if (isDb(e)) return dir > 0 
 function progStep(e, kg, dir) { if (!e.bw && e.inc && e.inc < 1) return Math.max(e.inc, Math.round(Math.abs(kg) * 0.05 / e.inc) * e.inc); return stepOf(e, kg, dir); }
 function snapKg(e, v) { if (isDb(e)) return v < 10 ? Math.round(v) : 2 * Math.round(v / 2); return Math.round(Math.round(v / e.inc) * e.inc * 100) / 100; }
 // weights on a machine/cable/barbell sit on the step's grid (Christian 2026-12-15: lat pulldown stuck on ,5 with 1 kg steps)
-const onGrid = e => e.inc >= 1 && !e.bw && !isDb(e) && !/^Warm-up sets/.test(e.name || "");
+const onGrid = e => e.inc >= 1 && !e.bw && !isDb({ ...e, name: (e.name || "").replace(/^Warm-up sets: /, "") });   // warm-up sets too (Christian 2026-12-15)
 function suggest(e, id) { const r = suggest0(e, id); if (r && r.kg != null && onGrid(e)) r.kg = snapKg(e, r.kg); return r; }
 function suggest0(e, id) {
   const wm = e.name.match(/^Warm-up sets: (.+)$/);            // warm-up sets follow the lift they warm up: about half its weight
@@ -3064,7 +3068,7 @@ function finalizePlan(P, a) {
         const i = w.exercises.findIndex(x => !isCardioBlock(x) && !isBalanceItem(x) && EX[x.name] && !/hold$|Ankle rocks|stretch|90\/90|rotation/.test(x.name) && w.exercises.indexOf(x) > 0);
         const x = w.exercises[i];
         if (x && !w.exercises.some(y => /^Warm-up sets/.test(y.name))) {
-          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
+          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
           const bw = e.bw || e.nokg || x.bw || !x.kg, light = bw || half >= x.kg;              // already at the lightest weight → one easy set
           w.exercises.splice(i, 0, { name: "Warm-up sets: " + x.name, sets: light ? 1 : 2, reps: light ? 6 : 8, kg: bw ? 0 : light ? x.kg : half, rest: 30, inc: x.inc || 0, unit: "reps",
             lib: x.lib || e.lib || x.name, ...(x.bw ? { bw: true } : {}), warmup: true,
