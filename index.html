@@ -3857,16 +3857,19 @@ function historyInner() {
   });
   h += `</div></div>`;
   const all = Object.values(S.logs).filter(l => stats(l).done > 0).sort((a, b) => b.id.localeCompare(a.id));
-  if (!all.length) return h + `<p class="empty">Logged sets show up here. Tick a set on the Workout tab to start.</p>`;
   const best = {};
+  for (const p of histList()) if (p.key !== progKey() && p.bests) for (const [n, b] of Object.entries(p.bests)) {   // all-time: earlier programmes' best sets too (Christian 2026-12-18)
+    const k = n.toLowerCase(); if (b.kg > 0 && (!best[k] || b.kg > best[k].kg || (b.kg === best[k].kg && b.reps > best[k].reps))) best[k] = { name: n, kg: b.kg, reps: b.reps, date: b.date };
+  }
   all.forEach(l => Object.entries(l.sets || {}).forEach(([id, arr]) => {
     const n = l.names?.[id] || "Exercise", k = n.toLowerCase();
     arr.filter(x => x.done && x.kg > 0).forEach(x => { if (!best[k] || x.kg > best[k].kg || (x.kg === best[k].kg && x.reps > best[k].reps)) best[k] = { name: n, kg: x.kg, reps: x.reps, week: l.week, date: (l.finishedAt || "").slice(0, 10) || l.date }; });
   }));
   const rows = Object.values(best).sort((a, b) => a.name.localeCompare(b.name));
+  if (!all.length && !rows.length) return h + `<p class="empty">Logged sets show up here. Tick a set on the Workout tab to start.</p>`;
   if (rows.length) h += `<h2 class="sec">Heaviest sets</h2><div class="tbl"><table><thead><tr><th>Exercise</th><th class="n">Best</th><th class="n">Date</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${fmt(r.kg)} kg × ${r.reps}</td><td class="n">${r.date ? fullDate(r.date) : "Week " + r.week}</td></tr>`).join("") + `</tbody></table></div>`;
-  h += `<h2 class="sec">Sessions</h2>`;
+  if (all.length) h += `<h2 class="sec">Sessions</h2>`;
   all.forEach(l => { const st = stats(l);
     h += `<div class="hist"><div><div class="d">Week ${l.week} · ${wLabel(l.workout)} · ${shortDate(l.date)}${l.finished ? "" : " · not finished"}</div><div class="t">${esc(l.title)}</div></div><div class="v num">${fmt(st.vol)} kg<small>${st.done}/${st.total} sets</small></div></div>`; });
   return h;
