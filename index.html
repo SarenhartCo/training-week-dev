@@ -1848,6 +1848,11 @@ const FEEL_IN = [
   [/^Chest stretch|Doorway chest opener/i, "Chest"], [/^Lat stretch|Child's pose/i, "Lats and back"], [/Cross-body shoulder stretch/i, "Back of the shoulder"],
   [/Overhead triceps stretch/i, "Triceps"], [/Wall biceps stretch/i, "Biceps"], [/Knees-to-chest/i, "Lower back"], [/quad stretch/i, "Front thighs"],
   [/hip-flexor stretch/i, "Front of the hip"], [/^Hamstring stretch/i, "Back of the thighs"], [/Figure-4/i, "Glutes"], [/Side lunge stretch/i, "Inner thighs"], [/^Calf stretch/i, "Calves"],
+  // every exercise the plan builder can use has a line (Christian 2026-12-18: reverse crunch had none)
+  [/reverse crunch|ab crunch machine|stability-ball crunch/i, "Abs"], [/hip adduction machine/i, "Inner thighs"], [/glute-bridge march/i, "Glutes and core"],
+  [/prone y-t-w/i, "Upper back and rear shoulders"], [/open-book/i, "Upper back"], [/wall slide/i, "Shoulders and upper back"], [/90\/90 hip/i, "Hips"], [/ankle rocks/i, "Ankles and calves"],
+  [/calf-raise hold|toe stand|single-leg calf raise/i, "Calves"], [/sit-to-stand/i, "Front thighs and glutes"], [/wall sit/i, "Front thighs"], [/turkish get-up/i, "Shoulders and core"],
+  [/single-leg stand|single-leg star reach|tandem|heel-to-toe|split-stance hold|step and hold|bound and stick|hop and stick|march in place|skipping in place|step switch|seated knee lift/i, "Balance – ankles and hips"],
   [/bike|rower|walk|jog|run|cardio|interval|ski machine|stair|jump rope/i, ""],
   [/hamstring curl|leg curl|nordic/i, "Back of the thighs"],
   [/romanian|rdl|good.?morning/i, "Back of the thighs and glutes"],
@@ -1873,7 +1878,7 @@ const FEEL_IN = [
   [/dead bug|knee raise|ab wheel|crunch|plank|hollow|bird dog/i, "Abs"],
   [/farmer|suitcase|carry/i, "Grip and core"]
 ];
-function feelIn(name) { const m = FEEL_IN.find(([re]) => re.test(name || "")); return m ? m[1] : ""; }
+function feelIn(name) { name = (name || "").replace(/^Warm-up sets: /, ""); const m = FEEL_IN.find(([re]) => re.test(name)); return m ? m[1] : ""; }
 const FEEL_ICON = {
   light: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 3.8a6 6 0 0 0-8.5 0L5 10.5V19h8.5l6.7-6.7a6 6 0 0 0 0-8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg>`,
   heavy: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 11.6C5.5 7.3 7 3.4 12 3.4s6.5 3.9 5.4 8.2" stroke-width="2.6"/><path d="M6.9 19.6A7.1 7.1 0 1 1 17.1 19.6Z" fill="currentColor" stroke="none"/></svg>`
