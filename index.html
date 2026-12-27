@@ -3986,7 +3986,10 @@ function cdTick() {
     const prev = c.segs[c.idx]; c.done += prev.s; c.idx++;
     if (c.idx >= c.segs.length) return cdFinish(true);
     const seg = c.segs[c.idx]; c.end = Date.now() + seg.s * 1000;
-    if (c.unit === "sec") { if (seg.k === "work") { try { navigator.vibrate?.(150); } catch {} c.flash = Date.now() + 1600; } }
+    if (c.unit === "sec") {
+      if (seg.k === "switch" || (seg.k === "work" && prev.k === "switch")) { beep(); try { navigator.vibrate?.([300, 100, 300]); } catch {} c.flash = Date.now() + 1600; }   // per side: sound + buzz when side one ends and when side two starts (Christian 2026-12-27)
+      else if (seg.k === "work") { try { navigator.vibrate?.(150); } catch {} c.flash = Date.now() + 1600; }
+    }
     else if (seg.k !== prev.k) { beep(); try { navigator.vibrate?.([300, 100, 300]); } catch {} c.flash = Date.now() + 1600; }   // only when the intensity changes – sound, buzz and the bar flashes
   }
   cdPaint();
