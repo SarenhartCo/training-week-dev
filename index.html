@@ -1649,6 +1649,19 @@ function migrate() {
     p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
     p.mig = 13; saveProgram();
   }
+  if (p.mig < 14) {             // 2026-12-31 (Christian): two heavy leg lifts never share a superset – the second one stands alone (90 s rest)
+    p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => {
+      const xs = w.exercises || [], g = {}; xs.forEach(e => { if (e.ss) (g[e.ss[0]] = g[e.ss[0]] || []).push(e); });
+      let changed = false;
+      Object.values(g).forEach(grp => { const hv = grp.filter(e => heavyLeg(e.name)); if (hv.length < 2) return; changed = true;
+        hv.slice(1).forEach(e => { delete e.ss; e.rest = 90; const at = xs.indexOf(e); xs.splice(at, 1); xs.splice(xs.indexOf(grp[grp.length - 1]) + 1, 0, e); });
+        const left = grp.filter(e => e.ss); if (left.length === 1) { delete left[0].ss; left[0].rest = left[0].rest || 90; } else left[left.length - 1].rest = left[left.length - 1].rest || 60; });
+      if (changed) { let n = 0, cur = null, map = {}; xs.forEach(e => { if (!e.ss) return; const L = e.ss[0]; if (!(L in map)) map[L] = String.fromCharCode(65 + n++); });
+        const cnt = {}; xs.forEach(e => { if (!e.ss) return; const L = map[e.ss[0]]; cnt[L] = (cnt[L] || 0) + 1; e.ss = L + cnt[L]; });
+        Object.keys(cnt).forEach(L => { const grp = xs.filter(e => e.ss && e.ss[0] === L); grp.forEach((e, i) => { if (i < grp.length - 1) e.rest = 0; else if (!e.rest) e.rest = 60; }); }); }
+    }));
+    p.mig = 14; saveProgram();
+  }
 }
 function mergeColl(snap, prefix, current) {
   const next = {};
@@ -3112,6 +3125,7 @@ function finalizePlan(P, a) {
         // no equipment + no equipment. Machines, the barbell hip thrust and cardio stand alone.
         const kind = x => { const t = stn(x); return t === "kb" ? "db" : t; };
         const fits = xs => { const t = xs.map(kind), nf = t.filter(k => k !== "free"), b = new Set(xs.map(bench).filter(Boolean)); if (b.size > 1) return false;
+          if (xs.filter(x => heavyLeg(x.name)).length > 1) return false;   // two heavy leg lifts never share a superset (Christian 2026-12-31)
           if (nf.some(k => k === "machine" || k === "cardio" || k.startsWith("x:"))) return false;
           const bb = nf.filter(k => k === "bb"), st = nf.filter(k => k.startsWith("st:")), cab = new Set(nf.filter(k => k.startsWith("cable:")));
           if (nf.some(k => !(k === "bb" || k === "db" || k.startsWith("st:") || k.startsWith("cable:")))) return false;
@@ -3135,7 +3149,7 @@ function finalizePlan(P, a) {
           const y = loose.filter(z => z !== x && !used.has(z) && fits([x, z])).sort((p, q) => pairScore(x, q) - pairScore(x, p))[0]; if (!y) continue;
           used.add(x); used.add(y); w.exercises.splice(w.exercises.indexOf(y), 1); w.exercises.splice(w.exercises.indexOf(x) + 1, 0, y);
           const t = tag(); x.ss = t + "1"; y.ss = t + "2"; }
-        for (const x of loose) if (!x.ss && !x.rest) x.rest = /hip thrust/i.test(x.name) ? 90 : 60; }
+        for (const x of loose) if (!x.ss && !x.rest) x.rest = /hip thrust/i.test(x.name) || heavyLeg(x.name) ? 90 : 60; }
       // Same machine twice in one workout (Christian 2026-11-05): don't make the user go back to a machine they've left –
       // in a busy gym it may be taken. The second exercise on that machine moves right after the first one.
       { const fam = x => { const e = EX[x.name] || {}; if (/leg press/i.test(x.name)) return "legpress"; if (/hip (ab|ad)duction machine/i.test(x.name)) return "hipmachine";
@@ -3151,7 +3165,7 @@ function finalizePlan(P, a) {
         const strip = x => { if (x.note) x.note = x.note.replace(/ ?Go straight to [A-Z]\d\.?/g, "").trim() || undefined; };
         // last check after every later swap (e.g. a core exercise swapped to the hanging knee raise): a group that breaks the rules is undone
         if (r.xs.length > 1 && ssFits && !r.xs.some(x => isBalanceItem(x) || /ladder/i.test(x.name)) && !ssFits(r.xs)) {
-          r.xs.forEach(x => { delete x.ss; strip(x); if (!x.rest) x.rest = /hip thrust/i.test(x.name) ? 90 : 60; }); continue; }
+          r.xs.forEach(x => { delete x.ss; strip(x); if (!x.rest) x.rest = /hip thrust/i.test(x.name) || heavyLeg(x.name) ? 90 : 60; }); continue; }
         if (r.xs.length === 1) { const x = r.xs[0]; delete x.ss; strip(x); if (!x.rest) x.rest = 60; continue; }
         const L = String.fromCharCode(65 + letter++);
         r.xs.forEach((x, i) => { strip(x); x.ss = L + (i + 1); const last = i === r.xs.length - 1;
@@ -3179,6 +3193,10 @@ function platesOnly(P) {
   return P;
 }
 generatePlan = function (a) { return platesOnly(finalizePlan(_genBeforeFinal(a), a)); };
+
+// heavy leg lifts (Christian 2026-12-31: RDL + Bulgarian split squat with 60 s rest in phase 1 was brutal) – only one per superset,
+// paired with something easier; alone they rest 90 s
+function heavyLeg(n) { return /squat|lunge|deadlift|step-up|hip thrust|good-morning|kettlebell swing/i.test(n || "") && !/ladder|sit-to-stand|wall sit|jump|hold|stretch/i.test(n || ""); }
 
 // ===== Stretching after the workout (Christian 2026-12-08): a setup choice per programme, always on top of the chosen time, no skip.
 // ~6 stretches for the muscles the workout trained, 30 s (per side where it applies); not in the extra session.
